@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WBC Fantasy Draft 2026</title>
+<script src="/socket.io/socket.io.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14; --surface: #0f1724; --surface2: #161f30; --surface3: #1c2840;
+    --border: #1e2d47; --border2: #263550;
+    --gold: #f0c040; --gold2: #d4a020; --red: #e63946; --blue: #4ea8de; --green: #4cc98a;
+    --text: #dde4f0; --muted: #5a6a88; --muted2: #7a8aaa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px; opacity: 0.18; pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 15% 40%, rgba(78,168,222,0.07) 0%, transparent 55%),
+                radial-gradient(ellipse at 85% 15%, rgba(240,192,64,0.06) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  header {
+    padding: 0 32px; height: 64px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(8,12,20,0.9); backdrop-filter: blur(16px);
+    position: sticky; top: 0; z-index: 200;
+  }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; color: var(--gold); letter-spacing: 0.06em; }
+  .logo em { color: var(--text); opacity: 0.35; font-style: normal; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .room-badge { background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: 6px 14px; font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; color: var(--gold); letter-spacing: 0.15em; }
+  .pot-badge { background: linear-gradient(135deg, rgba(240,192,64,0.12), rgba(240,192,64,0.04)); border: 1px solid rgba(240,192,64,0.28); border-radius: 8px; padding: 6px 14px; }
+  .pot-badge .pl { font-size: 0.65rem; color: var(--gold2); text-transform: uppercase; letter-spacing: 0.1em; }
+  .pot-badge .pa { font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; color: var(--gold); line-height: 1; }
+  .app { position: relative; z-index: 1; max-width: 1360px; margin: 0 auto; padding: 32px 22px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 22px; border-radius: 8px; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .btn-gold { background: var(--gold); color: #080c14; box-shadow: 0 2px 16px rgba(240,192,64,0.2); }
+  .btn-gold:hover { background: var(--gold2); }
+  .btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+  .btn-outline:hover { border-color: var(--gold); color: var(--gold); }
+  .btn-lg { padding: 15px 32px; font-size: 1rem; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* HOME */
+  .home-wrap { max-width: 560px; margin: 60px auto; text-align: center; }
+  .home-wrap h1 { font-family: 'Bebas Neue', sans-serif; font-size: 4.5rem; color: var(--gold); line-height: 0.88; letter-spacing: 0.04em; }
+  .home-wrap h1 em { color: var(--text); opacity: 0.4; font-style: normal; }
+  .home-wrap p { color: var(--muted2); margin: 14px 0 40px; line-height: 1.7; }
+  .home-cards { display: grid; gap: 14px; }
+  .home-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px; text-align: left; cursor: pointer; transition: border-color 0.2s; }
+  .home-card:hover { border-color: var(--gold); }
+  .home-card h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; color: var(--gold); letter-spacing: 0.06em; margin-bottom: 6px; }
+  .home-card p { font-size: 0.85rem; color: var(--muted2); }
+
+  /* SETUP */
+  .setup-wrap { max-width: 700px; margin: 32px auto; }
+  .setup-wrap h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2.2rem; color: var(--gold); letter-spacing: 0.06em; margin-bottom: 22px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 26px; margin-bottom: 14px; }
+  .card h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1rem; color: var(--muted2); letter-spacing: 0.1em; margin-bottom: 16px; }
+  .config-row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .config-item { flex: 1; min-width: 140px; }
+  .config-item label { display: block; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 7px; font-weight: 600; }
+  .config-item input[type="number"], .config-item select { width: 100%; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); padding: 10px 13px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; outline: none; }
+  .config-item input[type="number"]:focus, .config-item select:focus { border-color: var(--gold); }
+  .toggle-group { display: flex; border: 1px solid var(--border2); border-radius: 8px; overflow: hidden; }
+  .toggle-opt { flex: 1; padding: 10px; background: var(--surface2); border: none; color: var(--muted2); font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.18s; text-align: center; }
+  .toggle-opt:not(:last-child) { border-right: 1px solid var(--border2); }
+  .toggle-opt.active { background: var(--gold); color: #080c14; font-weight: 700; }
+  .drafters-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+  .drafter-row { display: flex; align-items: center; gap: 9px; }
+  .drafter-num { width: 26px; height: 26px; background: var(--surface3); border: 1px solid var(--border2); border-radius: 6px; font-family: 'Bebas Neue', sans-serif; font-size: 1rem; color: var(--muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .drafter-row input { flex: 1; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); padding: 9px 12px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.88rem; outline: none; }
+  .drafter-row input:focus { border-color: var(--gold); }
+  .drafter-row input::placeholder { color: var(--muted); }
+  .pot-preview { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 22px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .pot-preview .big { font-family: 'Bebas Neue', sans-serif; font-size: 2.6rem; color: var(--green); line-height: 1; }
+  .pot-preview .sub { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+
+  /* JOIN */
+  .join-wrap { max-width: 420px; margin: 80px auto; text-align: center; }
+  .join-wrap h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2.5rem; color: var(--gold); letter-spacing: 0.06em; margin-bottom: 8px; }
+  .join-wrap p { color: var(--muted2); margin-bottom: 28px; }
+  .code-input { width: 100%; background: var(--surface2); border: 2px solid var(--border2); color: var(--gold); padding: 18px; border-radius: 10px; font-family: 'Bebas Neue', sans-serif; font-size: 2.5rem; text-align: center; letter-spacing: 0.3em; outline: none; text-transform: uppercase; margin-bottom: 14px; }
+  .code-input:focus { border-color: var(--gold); }
+  .code-input::placeholder { color: var(--border2); }
+
+  /* CLAIM SEAT — NEW SCREEN */
+  .claim-wrap { max-width: 520px; margin: 40px auto; text-align: center; }
+  .claim-wrap h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2.8rem; color: var(--gold); letter-spacing: 0.06em; margin-bottom: 8px; }
+  .claim-wrap p { color: var(--muted2); margin-bottom: 28px; line-height: 1.6; }
+  .seat-list { display: grid; gap: 10px; text-align: left; }
+  .seat-btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: all 0.18s; width: 100%;
+  }
+  .seat-btn:hover:not(:disabled) { border-color: var(--gold); background: rgba(240,192,64,0.06); }
+  .seat-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .seat-btn .sname { font-weight: 700; font-size: 1.05rem; }
+  .seat-btn .snum { font-family: 'Bebas Neue', sans-serif; font-size: 1rem; color: var(--muted); }
+  .seat-btn .staken { font-size: 0.78rem; color: var(--red); font-weight: 600; }
+  .seat-btn .savail { font-size: 0.78rem; color: var(--green); font-weight: 600; }
+
+  /* LOBBY */
+  .lobby-wrap { max-width: 600px; margin: 40px auto; text-align: center; }
+  .lobby-wrap h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--text); letter-spacing: 0.06em; margin-bottom: 6px; }
+  .lobby-code { font-family: 'Bebas Neue', sans-serif; font-size: 5rem; color: var(--gold); letter-spacing: 0.3em; line-height: 1; margin: 10px 0 4px; text-shadow: 0 0 40px rgba(240,192,64,0.3); }
+  .lobby-sub { color: var(--muted2); margin-bottom: 28px; }
+  .lobby-settings { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; margin-bottom: 20px; display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+  .lobby-settings .setting { text-align: center; }
+  .lobby-settings .setting .val { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; color: var(--gold); line-height: 1; }
+  .lobby-settings .setting .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 3px; }
+  .lobby-players { display: grid; gap: 8px; margin-bottom: 24px; }
+  .lobby-player { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 13px 18px; display: flex; align-items: center; gap: 12px; }
+  .lobby-player .num { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; color: var(--muted); width: 24px; }
+  .lobby-player .lp-name { font-weight: 600; }
+  .lobby-player .lp-you { font-size: 0.75rem; color: var(--gold); font-weight: 700; margin-left: auto; }
+  .lobby-player .lp-claimed { font-size: 0.75rem; color: var(--green); margin-left: auto; }
+  .lobby-player .lp-open { font-size: 0.75rem; color: var(--muted); margin-left: auto; }
+
+  /* DRAFT */
+  .draft-layout { display: grid; grid-template-columns: 1fr 345px; gap: 20px; align-items: start; }
+  .timer-bar-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 22px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; }
+  .timer-num { font-family: 'Bebas Neue', sans-serif; font-size: 2.8rem; color: var(--gold); line-height: 1; min-width: 60px; text-align: center; transition: color 0.3s; }
+  .timer-num.urgent { color: var(--red); animation: blink 0.6s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .timer-bar-track { flex: 1; height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .timer-bar-fill { height: 100%; background: var(--gold); border-radius: 3px; transition: width 0.5s linear, background 0.3s; }
+  .timer-bar-fill.urgent { background: var(--red); }
+  .timer-info { text-align: right; }
+  .timer-info .who { font-weight: 700; font-size: 1rem; color: var(--gold); }
+  .timer-info .note { font-size: 0.76rem; color: var(--muted2); margin-top: 2px; }
+  .turn-banner { background: linear-gradient(135deg, var(--surface2), var(--surface)); border: 1px solid var(--gold); border-radius: 14px; padding: 18px 24px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden; }
+  .turn-banner::before { content:''; position:absolute; left:0;top:0;bottom:0; width:3px; background:var(--gold); }
+  .turn-who { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--gold); letter-spacing: 0.05em; }
+  .turn-sub { font-size: 0.75rem; color: var(--muted2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
+  .turn-note { font-size: 0.8rem; color: var(--muted2); margin-top: 3px; }
+  .turn-right { text-align: right; }
+  .round-num { font-family: 'Bebas Neue', sans-serif; font-size: 1.8rem; color: var(--blue); line-height: 1; }
+  .round-lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .your-turn-badge { display: inline-flex; align-items: center; gap: 5px; background: rgba(240,192,64,0.15); border: 1px solid rgba(240,192,64,0.4); border-radius: 6px; padding: 3px 10px; font-size: 0.72rem; color: var(--gold); font-weight: 700; margin-top: 6px; animation: glow 1.5s infinite; }
+  @keyframes glow { 0%,100%{box-shadow:0 0 0 rgba(240,192,64,0)} 50%{box-shadow:0 0 12px rgba(240,192,64,0.3)} }
+  .snake-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(76,201,138,0.1); border: 1px solid rgba(76,201,138,0.3); border-radius: 5px; padding: 3px 9px; font-size: 0.7rem; color: var(--green); font-weight: 600; margin-top: 6px; }
+  .complete-banner { background: rgba(76,201,138,0.08); border: 1px solid rgba(76,201,138,0.3); border-radius: 11px; padding: 14px 20px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .complete-banner p { color: var(--green); font-weight: 600; }
+  .tab-row { display: flex; gap: 6px; margin-bottom: 13px; }
+  .tab { padding: 7px 15px; border-radius: 7px; border: 1px solid var(--border2); background: var(--surface2); color: var(--muted2); font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .tab.active { background: var(--gold); border-color: var(--gold); color: #080c14; font-weight: 700; }
+  .filter-row { display: flex; gap: 9px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filter-row input { flex: 1; min-width: 140px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); padding: 8px 12px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.88rem; outline: none; }
+  .filter-row input:focus { border-color: var(--blue); }
+  .filter-row select { background: var(--surface2); border: 1px solid var(--border2); color: var(--text); padding: 8px 11px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.83rem; cursor: pointer; outline: none; }
+  .table-wrap { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; max-height: 460px; overflow-y: auto; }
+  .table-wrap::-webkit-scrollbar { width: 5px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: var(--surface2); padding: 9px 13px; text-align: left; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2; }
+  tbody tr { border-bottom: 1px solid rgba(30,45,71,0.4); transition: background 0.1s; }
+  tbody tr:hover { background: rgba(78,168,222,0.04); }
+  tbody tr.drafted { opacity: 0.28; }
+  tbody td { padding: 10px 13px; font-size: 0.86rem; vertical-align: middle; }
+  .pname { font-weight: 600; }
+  .psub { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+  .pos-badge { display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .pos-sp { background: rgba(76,201,138,0.14); color: #4cc98a; }
+  .pos-rp { background: rgba(78,168,222,0.14); color: #4ea8de; }
+  .pos-c  { background: rgba(240,192,64,0.14); color: var(--gold); }
+  .pos-inf{ background: rgba(230,57,70,0.11); color: #ff8888; }
+  .pos-of { background: rgba(168,85,247,0.14); color: #c084fc; }
+  .pos-dh { background: rgba(251,146,60,0.14); color: #fb923c; }
+  .pick-btn { background: var(--gold); color: #080c14; border: none; padding: 5px 14px; border-radius: 5px; font-family: 'Bebas Neue', sans-serif; font-size: 0.9rem; letter-spacing: 0.06em; cursor: pointer; transition: background 0.15s; }
+  .pick-btn:hover { background: var(--gold2); }
+  .pick-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  .drafted-lbl { font-size: 0.75rem; color: var(--muted2); font-style: italic; }
+
+  /* SIDEBAR */
+  .sidebar { position: sticky; top: 82px; }
+  .side-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  .side-header { padding: 11px 16px; border-bottom: 1px solid var(--border); font-family: 'Bebas Neue', sans-serif; font-size: 0.92rem; letter-spacing: 0.08em; color: var(--muted2); display: flex; align-items: center; justify-content: space-between; }
+  .side-header span { font-size: 0.74rem; font-family: 'DM Sans', sans-serif; color: var(--muted); }
+  .drafter-item { padding: 10px 16px; border-bottom: 1px solid rgba(30,45,71,0.5); }
+  .drafter-item:last-child { border-bottom: none; }
+  .drafter-item.cur { background: rgba(240,192,64,0.055); }
+  .drafter-item.me { border-left: 2px solid var(--blue); }
+  .drafter-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .cur-dot { width: 6px; height: 6px; background: var(--gold); border-radius: 50%; box-shadow: 0 0 7px var(--gold); flex-shrink: 0; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.35} }
+  .dname { font-weight: 600; font-size: 0.85rem; }
+  .dpcount { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { background: var(--surface3); border: 1px solid var(--border2); border-radius: 4px; padding: 2px 7px; font-size: 0.67rem; max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-empty { background: transparent; border: 1px dashed rgba(38,53,80,0.7); border-radius: 4px; padding: 2px 7px; font-size: 0.67rem; color: transparent; min-width: 20px; }
+
+  /* MVP */
+  .mvp-wrap { max-width: 640px; margin: 0 auto; }
+  .screen-hero { text-align: center; margin-bottom: 28px; }
+  .screen-hero h2 { font-family: 'Bebas Neue', sans-serif; font-size: 3.4rem; color: var(--gold); letter-spacing: 0.06em; line-height: 1; }
+  .screen-hero p { color: var(--muted2); margin-top: 10px; }
+  .mvp-input { width: 100%; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); padding: 12px 16px; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; outline: none; margin-bottom: 13px; }
+  .mvp-input:focus { border-color: var(--gold); }
+  .mvp-list { display: grid; gap: 7px; max-height: 310px; overflow-y: auto; margin-bottom: 20px; }
+  .mvp-list::-webkit-scrollbar { width: 4px; }
+  .mvp-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+  .mvp-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: border-color 0.18s, background 0.18s; }
+  .mvp-item:hover { border-color: var(--border2); background: var(--surface2); }
+  .mvp-item.sel { border-color: var(--gold); background: rgba(240,192,64,0.07); }
+  .mvp-name { font-weight: 600; }
+  .mvp-sub { font-size: 0.76rem; color: var(--muted2); margin-top: 2px; }
+  .mvp-check { color: var(--gold); font-size: 1.1rem; }
+  .confirm-box { background: rgba(240,192,64,0.07); border: 1px solid rgba(240,192,64,0.28); border-radius: 12px; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .confirm-name { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; color: var(--gold); }
+  .confirm-sub { font-size: 0.77rem; color: var(--muted2); margin-top: 2px; }
+
+  /* WINNER */
+  .winner-wrap { max-width: 800px; margin: 0 auto; text-align: center; }
+  .trophy-anim { font-size: 5rem; display: block; margin-bottom: 10px; animation: float 2s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  .winner-headline { font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; color: var(--muted2); letter-spacing: 0.18em; }
+  .winner-name-big { font-family: 'Bebas Neue', sans-serif; font-size: 5rem; color: var(--gold); line-height: 0.9; margin: 8px 0 4px; }
+  .winner-pot-amt { font-family: 'Bebas Neue', sans-serif; font-size: 3rem; color: var(--green); }
+  .winner-note { color: var(--muted2); margin-top: 10px; font-size: 0.9rem; }
+  .no-winner-box { background: var(--surface); border: 1px solid var(--red); border-radius: 14px; padding: 30px; margin-top: 16px; }
+  .no-winner-box h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.7rem; color: var(--red); }
+  .no-winner-box p { color: var(--muted2); margin-top: 8px; }
+  .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 11px; margin-top: 36px; text-align: left; }
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .result-card.win { border-color: var(--gold); background: rgba(240,192,64,0.06); }
+  .result-card h4 { font-weight: 700; font-size: 0.87rem; margin-bottom: 9px; }
+  .result-card ul { list-style: none; }
+  .result-card li { font-size: 0.75rem; color: var(--muted2); padding: 3px 0; border-bottom: 1px solid rgba(30,45,71,0.4); }
+  .result-card li:last-child { border-bottom: none; }
+  .result-card li.mvp { color: var(--gold); font-weight: 700; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--red); color: white; padding: 12px 24px; border-radius: 10px; font-weight: 600; font-size: 0.9rem; z-index: 999; animation: toastIn 0.25s ease; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+  @keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border2); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 40px auto; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .error-msg { color: var(--red); font-size: 0.85rem; margin-top: 8px; text-align: center; min-height: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">WBC <em>/</em> Draft <em>2026</em></div>
+  <div class="header-right">
+    <div id="hdr-room" class="room-badge" style="display:none"></div>
+    <div id="hdr-pot" class="pot-badge" style="display:none">
+      <div class="pl">💰 Pot</div>
+      <div class="pa" id="hdr-pot-amt"></div>
+    </div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- HOME -->
+  <div id="screen-home" class="screen active">
+    <div class="home-wrap">
+      <h1>WBC FANTASY<br/><em>DRAFT</em> 2026</h1>
+      <p>Real-time multiplayer draft. 8 people. 5 picks each.<br/>If your player wins WBC MVP — you take the whole pot.</p>
+      <div class="home-cards">
+        <div class="home-card" onclick="showScreen('setup')">
+          <h3>🏆 Create Draft Room</h3>
+          <p>Set up the draft, enter all 8 names, choose settings. You get a 4-letter code to share with everyone.</p>
+        </div>
+        <div class="home-card" onclick="showScreen('join')">
+          <h3>🔗 Join Existing Room</h3>
+          <p>Got a room code? Enter it here, then tap your name to claim your seat.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETUP -->
+  <div id="screen-setup" class="screen">
+    <div class="setup-wrap">
+      <h2>CREATE DRAFT ROOM</h2>
+      <div class="card">
+        <h3>SETTINGS</h3>
+        <div class="config-row">
+          <div class="config-item">
+            <label>Entry Fee (per person)</label>
+            <input type="number" id="s-fee" value="30" min="1" max="10000" oninput="updatePotPreview()" />
+          </div>
+          <div class="config-item">
+            <label>Pick Timer</label>
+            <select id="s-timer">
+              <option value="30">30 seconds</option>
+              <option value="60" selected>1 minute</option>
+              <option value="90">90 seconds</option>
+              <option value="120">2 minutes</option>
+              <option value="180">3 minutes</option>
+              <option value="300">5 minutes</option>
+            </select>
+          </div>
+          <div class="config-item">
+            <label>Draft Type</label>
+            <div class="toggle-group">
+              <button class="toggle-opt active" id="t-snake" onclick="setDraftType('snake')">🐍 Snake</button>
+              <button class="toggle-opt" id="t-trad" onclick="setDraftType('traditional')">📋 Traditional</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>DRAFTER NAMES</h3>
+        <div class="drafters-grid" id="drafters-grid"></div>
+      </div>
+      <div class="pot-preview">
+        <div>
+          <div style="font-size:0.68rem;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Total Pot</div>
+          <div class="big" id="pot-preview-num">$240</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:0.76rem;color:var(--muted2)">8 × $<span id="pot-fee-display">30</span></div>
+          <div class="sub">Winner takes all 🏆</div>
+        </div>
+      </div>
+      <p class="error-msg" id="setup-error"></p>
+      <button class="btn btn-gold btn-lg" style="width:100%" onclick="createRoom()">CREATE ROOM →</button>
+      <div style="margin-top:10px;text-align:center">
+        <button class="btn btn-outline" onclick="showScreen('home')">← Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOIN -->
+  <div id="screen-join" class="screen">
+    <div class="join-wrap">
+      <h2>JOIN DRAFT</h2>
+      <p>Enter the 4-letter room code your friend sent you.</p>
+      <input class="code-input" id="join-code" maxlength="4" placeholder="WXYZ" oninput="this.value=this.value.toUpperCase()" />
+      <p class="error-msg" id="join-error"></p>
+      <button class="btn btn-gold btn-lg" style="width:100%;margin-bottom:10px" onclick="joinRoom()">FIND ROOM →</button>
+      <button class="btn btn-outline" onclick="showScreen('home')">← Back</button>
+    </div>
+  </div>
+
+  <!-- CLAIM SEAT — new screen -->
+  <div id="screen-claim" class="screen">
+    <div class="claim-wrap">
+      <h2>WHO ARE YOU?</h2>
+      <p>Tap your name to claim your seat in the draft.<br/>Once claimed, nobody else can pick that spot.</p>
+      <div class="seat-list" id="seat-list"></div>
+      <div style="margin-top:16px;text-align:center">
+        <button class="btn btn-outline" onclick="showScreen('join')">← Wrong room?</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOBBY -->
+  <div id="screen-lobby" class="screen">
+    <div class="lobby-wrap">
+      <h2>DRAFT ROOM</h2>
+      <div class="lobby-code" id="lobby-code">----</div>
+      <p class="lobby-sub">Share this code — everyone opens the site and taps <strong>Join Room</strong></p>
+      <div class="lobby-settings" id="lobby-settings"></div>
+      <div class="lobby-players" id="lobby-players"></div>
+      <div id="lobby-start-area"></div>
+    </div>
+  </div>
+
+  <!-- DRAFT -->
+  <div id="screen-draft" class="screen">
+    <div id="draft-complete-banner" style="display:none" class="complete-banner">
+      <p>✅ All picks made — draft complete!</p>
+      <div id="draft-complete-btns"></div>
+    </div>
+    <div id="turn-banner"></div>
+    <div id="timer-bar" style="display:none" class="timer-bar-wrap">
+      <div class="timer-num" id="timer-num">60</div>
+      <div class="timer-bar-track"><div class="timer-bar-fill" id="timer-fill" style="width:100%"></div></div>
+      <div class="timer-info">
+        <div class="who" id="timer-who"></div>
+        <div class="note">to make a pick</div>
+      </div>
+    </div>
+    <div class="draft-layout">
+      <div>
+        <div class="tab-row">
+          <button class="tab active" id="tab-avail" onclick="setTab('available')">Available</button>
+          <button class="tab" id="tab-drafted" onclick="setTab('drafted')">Drafted</button>
+          <button class="tab" id="tab-all" onclick="setTab('all')">All</button>
+        </div>
+        <div class="filter-row">
+          <input id="search-input" placeholder="Search player..." oninput="renderTable()" />
+          <select id="country-filter" onchange="renderTable()"><option value="all">All Countries</option></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Player</th><th>POS</th><th></th></tr></thead>
+            <tbody id="player-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="sidebar">
+        <div class="side-card">
+          <div class="side-header">📋 DRAFT BOARD <span id="board-count">0/40</span></div>
+          <div id="board-rows"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MVP -->
+  <div id="screen-mvp" class="screen">
+    <div class="mvp-wrap">
+      <div class="screen-hero">
+        <h2>WHO WON MVP?</h2>
+        <p id="mvp-subtitle"></p>
+      </div>
+      <input class="mvp-input" id="mvp-search" placeholder="Search any WBC player..." oninput="renderMVPList()" />
+      <div class="mvp-list" id="mvp-list"></div>
+      <div id="mvp-confirm" style="display:none" class="confirm-box">
+        <div>
+          <div style="font-size:0.68rem;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Selected MVP</div>
+          <div class="confirm-name" id="confirm-name"></div>
+          <div class="confirm-sub" id="confirm-sub"></div>
+        </div>
+        <button class="btn btn-gold" id="confirm-btn" onclick="submitMVP()">🏆 REVEAL WINNER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WINNER -->
+  <div id="screen-winner" class="screen">
+    <div class="winner-wrap">
+      <div id="winner-content"></div>
+      <h3 style="margin-top:46px;margin-bottom:14px;font-family:'Bebas Neue',sans-serif;font-size:1.4rem;color:var(--muted2);letter-spacing:0.08em">ALL PICKS</h3>
+      <div class="results-grid" id="results-grid"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// PLAYERS
+// ============================================================
+const PLAYERS = [
+  {id:1,  name:"Aaron Judge",          country:"USA",              flag:"🇺🇸", pos:"OF"},
+  {id:2,  name:"Paul Skenes",           country:"USA",              flag:"🇺🇸", pos:"SP"},
+  {id:3,  name:"Bobby Witt Jr.",        country:"USA",              flag:"🇺🇸", pos:"SS"},
+  {id:4,  name:"Tarik Skubal",          country:"USA",              flag:"🇺🇸", pos:"SP"},
+  {id:5,  name:"Kyle Schwarber",        country:"USA",              flag:"🇺🇸", pos:"OF"},
+  {id:6,  name:"Cal Raleigh",           country:"USA",              flag:"🇺🇸", pos:"C"},
+  {id:7,  name:"Gunnar Henderson",      country:"USA",              flag:"🇺🇸", pos:"SS"},
+  {id:8,  name:"Corbin Carroll",        country:"USA",              flag:"🇺🇸", pos:"OF"},
+  {id:9,  name:"Pete Crow-Armstrong",   country:"USA",              flag:"🇺🇸", pos:"OF"},
+  {id:10, name:"Byron Buxton",          country:"USA",              flag:"🇺🇸", pos:"OF"},
+  {id:11, name:"Will Smith",            country:"USA",              flag:"🇺🇸", pos:"C"},
+  {id:12, name:"Roman Anthony",         country:"USA",              flag:"🇺🇸", pos:"OF"},
+  {id:13, name:"Shohei Ohtani",         country:"Japan",            flag:"🇯🇵", pos:"OF"},
+  {id:14, name:"Yoshinobu Yamamoto",    country:"Japan",            flag:"🇯🇵", pos:"SP"},
+  {id:15, name:"Roki Sasaki",           country:"Japan",            flag:"🇯🇵", pos:"SP"},
+  {id:16, name:"Yusei Kikuchi",         country:"Japan",            flag:"🇯🇵", pos:"SP"},
+  {id:17, name:"Lars Nootbaar",         country:"Japan",            flag:"🇯🇵", pos:"OF"},
+  {id:18, name:"Juan Soto",             country:"Dominican Republic",flag:"🇩🇴", pos:"OF"},
+  {id:19, name:"Vladimir Guerrero Jr.", country:"Dominican Republic",flag:"🇩🇴", pos:"1B"},
+  {id:20, name:"Julio Rodriguez",       country:"Dominican Republic",flag:"🇩🇴", pos:"OF"},
+  {id:21, name:"Rafael Devers",         country:"Dominican Republic",flag:"🇩🇴", pos:"3B"},
+  {id:22, name:"Framber Valdez",        country:"Dominican Republic",flag:"🇩🇴", pos:"SP"},
+  {id:23, name:"Jeremy Peña",           country:"Dominican Republic",flag:"🇩🇴", pos:"SS"},
+  {id:24, name:"Ronald Acuña Jr.",      country:"Venezuela",        flag:"🇻🇪", pos:"OF"},
+  {id:25, name:"Salvador Perez",        country:"Venezuela",        flag:"🇻🇪", pos:"C"},
+  {id:26, name:"Jose Chourio",          country:"Venezuela",        flag:"🇻🇪", pos:"OF"},
+  {id:27, name:"Pablo Lopez",           country:"Venezuela",        flag:"🇻🇪", pos:"SP"},
+  {id:28, name:"Gleyber Torres",        country:"Venezuela",        flag:"🇻🇪", pos:"2B"},
+  {id:29, name:"Randy Arozarena",       country:"Mexico",           flag:"🇲🇽", pos:"OF"},
+  {id:30, name:"Isaac Paredes",         country:"Mexico",           flag:"🇲🇽", pos:"3B"},
+  {id:31, name:"Patrick Sandoval",      country:"Mexico",           flag:"🇲🇽", pos:"SP"},
+  {id:32, name:"Edwin Díaz",            country:"Puerto Rico",      flag:"🇵🇷", pos:"RP"},
+  {id:33, name:"Enrique Hernández",     country:"Puerto Rico",      flag:"🇵🇷", pos:"2B"},
+  {id:34, name:"Ha-Seong Kim",          country:"South Korea",      flag:"🇰🇷", pos:"SS"},
+  {id:35, name:"Hyun Jin Ryu",          country:"South Korea",      flag:"🇰🇷", pos:"SP"},
+  {id:36, name:"Yoán Moncada",          country:"Cuba",             flag:"🇨🇺", pos:"3B"},
+  {id:37, name:"Yariel Rodríguez",      country:"Cuba",             flag:"🇨🇺", pos:"SP"},
+  {id:38, name:"Josh Naylor",           country:"Canada",           flag:"🇨🇦", pos:"1B"},
+  {id:39, name:"Jameson Taillon",       country:"Canada",           flag:"🇨🇦", pos:"SP"},
+  {id:40, name:"Anthony Rizzo",         country:"Italy",            flag:"🇮🇹", pos:"1B"},
+  {id:41, name:"Devin Williams",        country:"Italy",            flag:"🇮🇹", pos:"RP"},
+  {id:42, name:"Xander Bogaerts",       country:"Netherlands",      flag:"🇳🇱", pos:"SS"},
+  {id:43, name:"Didi Gregorius",        country:"Netherlands",      flag:"🇳🇱", pos:"SS"},
+  {id:44, name:"Ryan Burr",             country:"Australia",        flag:"🇦🇺", pos:"RP"},
+  {id:45, name:"Gio Urshela",           country:"Colombia",         flag:"🇨🇴", pos:"3B"},
+  {id:46, name:"Carlos Ruiz",           country:"Panama",           flag:"🇵🇦", pos:"C"},
+  {id:47, name:"Cheslor Cuthbert",      country:"Nicaragua",        flag:"🇳🇮", pos:"3B"},
+  {id:48, name:"Chien-Ming Wang",       country:"Chinese Taipei",   flag:"🇹🇼", pos:"SP"},
+  {id:49, name:"André Rienzo",          country:"Brazil",           flag:"🇧🇷", pos:"SP"},
+  {id:50, name:"Nick Blackburn",        country:"Great Britain",    flag:"🇬🇧", pos:"SP"},
+];
+
+// ============================================================
+// CLIENT STATE
+// ============================================================
+let socket;
+let roomCode = null;
+let isCommissioner = false;
+let myDrafterIdx = null; // null = not yet claimed / spectator
+let state = null;
+let filterTab = 'available';
+let selectedMvpId = null;
+let timerInterval = null;
+let draftType = 'snake';
+
+function initSocket() {
+  socket = io();
+  socket.on('state', (newState) => {
+    state = newState;
+    // If we're on claim screen and state updated, re-render seats
+    if (document.getElementById('screen-claim').classList.contains('active')) {
+      renderSeatList();
+    } else {
+      syncUI();
+    }
+  });
+}
+
+// ============================================================
+// SCREEN NAV
+// ============================================================
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+}
+
+// ============================================================
+// SETUP
+// ============================================================
+function setDraftType(t) {
+  draftType = t;
+  document.getElementById('t-snake').classList.toggle('active', t === 'snake');
+  document.getElementById('t-trad').classList.toggle('active', t === 'traditional');
+}
+
+function updatePotPreview() {
+  const fee = parseInt(document.getElementById('s-fee').value) || 30;
+  document.getElementById('pot-preview-num').textContent = '$' + (fee * 8);
+  document.getElementById('pot-fee-display').textContent = fee;
+}
+
+(function buildDrafterInputs() {
+  const grid = document.getElementById('drafters-grid');
+  if (!grid) return;
+  let html = '';
+  for (let i = 0; i < 8; i++) {
+    html += `<div class="drafter-row">
+      <div class="drafter-num">${i+1}</div>
+      <input type="text" id="di-${i}" placeholder="Player ${i+1} name..." />
+    </div>`;
+  }
+  grid.innerHTML = html;
+})();
+
+function createRoom() {
+  const names = [];
+  for (let i = 0; i < 8; i++) {
+    const el = document.getElementById('di-' + i);
+    names.push(el?.value.trim() || 'Player ' + (i + 1));
+  }
+  const fee = parseInt(document.getElementById('s-fee').value) || 30;
+  const timer = parseInt(document.getElementById('s-timer').value) || 60;
+
+  socket.emit('create_room', { drafters: names, draftType, entryFee: fee, pickTimeoutSecs: timer }, (res) => {
+    if (!res.success) return showError('setup-error', res.error);
+    roomCode = res.code;
+    isCommissioner = true;
+    myDrafterIdx = 0; // commissioner auto-claims slot 0
+    // Mark slot 0 claimed locally — server will confirm via state broadcast
+    state = res.state;
+    // Commissioner claims their own seat (slot 0 by default, they can change in lobby)
+    showSeatClaim();
+  });
+}
+
+// ============================================================
+// JOIN
+// ============================================================
+function joinRoom() {
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if (code.length !== 4) return showError('join-error', 'Please enter a 4-letter room code.');
+  socket.emit('join_room', code, (res) => {
+    if (!res.success) return showError('join-error', res.error);
+    roomCode = code;
+    isCommissioner = false;
+    myDrafterIdx = null;
+    state = res.state;
+    showSeatClaim();
+  });
+}
+
+// ============================================================
+// CLAIM SEAT — NEW
+// ============================================================
+function showSeatClaim() {
+  showScreen('claim');
+  renderSeatList();
+}
+
+function renderSeatList() {
+  if (!state) return;
+  const list = document.getElementById('seat-list');
+  list.innerHTML = state.drafters.map((d, i) => {
+    const taken = d.claimed;
+    const isMe = myDrafterIdx === i;
+    return `<button class="seat-btn" onclick="claimSeat(${i})" ${taken ? 'disabled' : ''}>
+      <div>
+        <div class="sname">${esc(d.name)}</div>
+        <div class="snum">Seat ${i + 1}</div>
+      </div>
+      <div>
+        ${isMe ? '<span style="color:var(--gold);font-weight:700">✓ YOU</span>' : ''}
+        ${taken && !isMe ? '<span class="staken">Taken</span>' : ''}
+        ${!taken && !isMe ? '<span class="savail">Available</span>' : ''}
+      </div>
+    </button>`;
+  }).join('');
+}
+
+function claimSeat(idx) {
+  socket.emit('claim_seat', { code: roomCode, drafterIdx: idx }, (res) => {
+    if (!res.success) return showToast(res.error);
+    myDrafterIdx = idx;
+    // Go straight to lobby
+    showLobby();
+  });
+}
+
+// ============================================================
+// LOBBY
+// ============================================================
+function showLobby() {
+  showScreen('lobby');
+  updateHeader();
+  renderLobby();
+}
+
+function renderLobby() {
+  if (!state) return;
+  document.getElementById('lobby-code').textContent = state.code;
+  document.getElementById('lobby-settings').innerHTML = `
+    <div class="setting"><div class="val">$${state.entryFee * 8}</div><div class="lbl">Total Pot</div></div>
+    <div class="setting"><div class="val">${state.pickTimeoutSecs}s</div><div class="lbl">Pick Timer</div></div>
+    <div class="setting"><div class="val">${state.draftType === 'snake' ? '🐍' : '📋'}</div><div class="lbl">${state.draftType}</div></div>
+    <div class="setting"><div class="val">5</div><div class="lbl">Picks Each</div></div>`;
+
+  const claimedCount = state.drafters.filter(d => d.claimed).length;
+  const rows = state.drafters.map((d, i) => {
+    const isMe = i === myDrafterIdx;
+    let tag = `<span class="lp-open">Waiting...</span>`;
+    if (isMe) tag = `<span class="lp-you">⭐ YOU</span>`;
+    else if (d.claimed) tag = `<span class="lp-claimed">✓ Joined</span>`;
+    return `<div class="lobby-player">
+      <div class="num">${i+1}</div>
+      <div class="lp-name">${esc(d.name)}</div>
+      ${tag}
+    </div>`;
+  }).join('');
+  document.getElementById('lobby-players').innerHTML = rows;
+
+  const allClaimed = claimedCount === state.drafters.length;
+  if (isCommissioner) {
+    document.getElementById('lobby-start-area').innerHTML = `
+      ${!allClaimed ? `<p style="font-size:0.82rem;color:var(--muted2);text-align:center;margin-bottom:14px">${claimedCount}/8 players have joined</p>` : ''}
+      <button class="btn btn-gold btn-lg" style="width:100%" onclick="startDraft()" ${!allClaimed ? '' : ''}>
+        ${allClaimed ? 'START DRAFT →' : 'START DRAFT (not all joined yet)'}
+      </button>
+      <p style="font-size:0.74rem;color:var(--muted);text-align:center;margin-top:10px">Share code <strong style="color:var(--gold)">${state.code}</strong> — everyone opens the site and clicks Join Room</p>`;
+  } else {
+    document.getElementById('lobby-start-area').innerHTML = `
+      <p style="text-align:center;color:var(--muted2);padding:12px">${claimedCount}/8 joined · Waiting for commissioner to start...</p>
+      <div class="spinner"></div>`;
+  }
+}
+
+function startDraft() {
+  socket.emit('start_draft', roomCode, (res) => {
+    if (!res.success) showToast(res.error);
+  });
+}
+
+// ============================================================
+// SYNC
+// ============================================================
+function syncUI() {
+  if (!state) return;
+  updateHeader();
+  if (state.screen === 'waiting') { showLobby(); renderLobby(); }
+  else if (state.screen === 'drafting') { showScreen('draft'); renderDraft(); }
+  else if (state.screen === 'mvp') { showScreen('mvp'); renderMVPScreen(); }
+  else if (state.screen === 'winner') { showScreen('winner'); renderWinner(); }
+}
+
+function updateHeader() {
+  if (!state) return;
+  document.getElementById('hdr-room').style.display = 'block';
+  document.getElementById('hdr-room').textContent = state.code;
+  document.getElementById('hdr-pot').style.display = 'block';
+  document.getElementById('hdr-pot-amt').textContent = '$' + (state.entryFee * state.drafters.length);
+}
+
+// ============================================================
+// DRAFT
+// ============================================================
+function renderDraft() {
+  if (!state) return;
+  const done = state.pickNum >= state.pickOrder.length;
+  const curIdx = done ? -1 : state.pickOrder[state.pickNum];
+  const isMyTurn = !done && myDrafterIdx !== null && myDrafterIdx === curIdx;
+  const PICKS_EACH = 5;
+  const round = state.drafters.length ? Math.floor(state.pickNum / state.drafters.length) + 1 : 1;
+
+  const cb = document.getElementById('draft-complete-banner');
+  cb.style.display = done ? 'flex' : 'none';
+  if (done) {
+    document.getElementById('draft-complete-btns').innerHTML = isCommissioner
+      ? `<button class="btn btn-gold" onclick="showScreen('mvp');renderMVPScreen()">Set MVP Winner →</button>`
+      : `<p style="font-size:0.82rem;color:var(--muted2)">Waiting for commissioner to enter the MVP...</p>`;
+  }
+
+  const tb = document.getElementById('turn-banner');
+  if (!done) {
+    const cur = state.drafters[curIdx];
+    tb.innerHTML = `<div class="turn-banner">
+      <div>
+        <div class="turn-sub">NOW DRAFTING</div>
+        <div class="turn-who">${esc(cur.name)}</div>
+        <div class="turn-note">${PICKS_EACH - cur.picks.length} picks remaining</div>
+        ${isMyTurn ? '<div class="your-turn-badge">⚡ YOUR TURN — MAKE A PICK</div>' : ''}
+        ${state.draftType === 'snake' ? '<div class="snake-badge">🐍 SNAKE</div>' : ''}
+      </div>
+      <div class="turn-right">
+        <div class="round-lbl">ROUND</div>
+        <div class="round-num">${round} <span style="font-size:1rem;color:var(--muted)">/ ${PICKS_EACH}</span></div>
+        <div style="font-size:0.7rem;color:var(--muted);margin-top:3px">Pick ${state.pickNum + 1} of ${state.pickOrder.length}</div>
+      </div>
+    </div>`;
+  } else { tb.innerHTML = ''; }
+
+  renderTimer();
+  if (document.getElementById('country-filter').options.length <= 1) {
+    const countries = [...new Set(PLAYERS.map(p => p.country))].sort();
+    countries.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      document.getElementById('country-filter').appendChild(opt);
+    });
+  }
+  renderTable();
+  renderBoard();
+}
+
+function renderTimer() {
+  if (!state) return;
+  const done = state.pickNum >= state.pickOrder.length;
+  const timerEl = document.getElementById('timer-bar');
+  if (done || !state.timerEndsAt) { timerEl.style.display = 'none'; clearInterval(timerInterval); return; }
+  timerEl.style.display = 'flex';
+  const curIdx = state.pickOrder[state.pickNum];
+  document.getElementById('timer-who').textContent = state.drafters[curIdx]?.name || '';
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    const remaining = Math.max(0, Math.ceil((state.timerEndsAt - Date.now()) / 1000));
+    const pct = Math.max(0, (remaining / state.pickTimeoutSecs) * 100);
+    const urgent = remaining <= 10;
+    document.getElementById('timer-num').textContent = remaining;
+    document.getElementById('timer-num').className = 'timer-num' + (urgent ? ' urgent' : '');
+    document.getElementById('timer-fill').style.width = pct + '%';
+    document.getElementById('timer-fill').className = 'timer-bar-fill' + (urgent ? ' urgent' : '');
+    if (remaining === 0) clearInterval(timerInterval);
+  }, 250);
+}
+
+function setTab(t) {
+  filterTab = t;
+  ['avail','drafted','all'].forEach(x => document.getElementById('tab-'+x).classList.toggle('active', (x==='avail'?'available':x)===t));
+  renderTable();
+}
+
+function renderTable() {
+  if (!state) return;
+  const done = state.pickNum >= state.pickOrder.length;
+  const curIdx = done ? -1 : state.pickOrder[state.pickNum];
+  const isMyTurn = !done && myDrafterIdx !== null && myDrafterIdx === curIdx;
+  const search = document.getElementById('search-input')?.value.toLowerCase() || '';
+  const country = document.getElementById('country-filter')?.value || 'all';
+
+  const filtered = PLAYERS.filter(p => {
+    const drafted = state.picks[p.id] !== undefined;
+    if (filterTab === 'available' && drafted) return false;
+    if (filterTab === 'drafted' && !drafted) return false;
+    if (country !== 'all' && p.country !== country) return false;
+    if (search && !p.name.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  const avail = PLAYERS.filter(p => state.picks[p.id] === undefined).length;
+  const draftedCount = Object.keys(state.picks).length;
+  document.getElementById('tab-avail').textContent = `Available (${avail})`;
+  document.getElementById('tab-drafted').textContent = `Drafted (${draftedCount})`;
+
+  const rows = filtered.map(p => {
+    const drafted = state.picks[p.id] !== undefined;
+    const by = drafted ? (state.drafters[state.picks[p.id]]?.name || '') : '';
+    return `<tr class="${drafted?'drafted':''}">
+      <td><div class="pname">${p.flag} ${esc(p.name)}</div><div class="psub">${p.country}</div></td>
+      <td><span class="pos-badge ${posClass(p.pos)}">${p.pos}</span></td>
+      <td>${drafted
+        ? `<span class="drafted-lbl">${esc(by)}</span>`
+        : `<button class="pick-btn" onclick="makePick(${p.id})" ${!isMyTurn?'disabled':''}>DRAFT</button>`}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('player-tbody').innerHTML = rows || '<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--muted)">No players found</td></tr>';
+  document.getElementById('board-count').textContent = `${draftedCount}/${state.pickOrder.length}`;
+}
+
+function renderBoard() {
+  if (!state) return;
+  const done = state.pickNum >= state.pickOrder.length;
+  const curIdx = done ? -1 : state.pickOrder[state.pickNum];
+  const PICKS_EACH = 5;
+  const rows = state.drafters.map((d, i) => {
+    const isCur = i === curIdx && !done;
+    const isMe = i === myDrafterIdx;
+    const dpicks = d.picks.map(id => PLAYERS.find(p => p.id === id)).filter(Boolean);
+    const chips = Array.from({length:PICKS_EACH}, (_,pi) => {
+      const pk = dpicks[pi];
+      return pk ? `<span class="chip">${esc(pk.name.split(' ').pop())}</span>` : `<span class="chip-empty">·</span>`;
+    }).join('');
+    return `<div class="drafter-item${isCur?' cur':''}${isMe?' me':''}">
+      <div class="drafter-top">
+        ${isCur?'<span class="cur-dot"></span>':''}
+        <span class="dname">${esc(d.name)}${isMe?' <span style="font-size:0.65rem;color:var(--blue)">YOU</span>':''}</span>
+        <span class="dpcount">${dpicks.length}/${PICKS_EACH}</span>
+      </div>
+      <div class="chips">${chips}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('board-rows').innerHTML = rows;
+}
+
+function makePick(playerId) {
+  if (myDrafterIdx === null) return showToast("You haven't claimed a seat!");
+  socket.emit('make_pick', { code: roomCode, playerId, drafterIdx: myDrafterIdx }, (res) => {
+    if (!res.success) showToast(res.error);
+  });
+}
+
+// ============================================================
+// MVP
+// ============================================================
+function renderMVPScreen() {
+  selectedMvpId = null;
+  document.getElementById('mvp-search').value = '';
+  document.getElementById('mvp-search').disabled = !isCommissioner;
+  document.getElementById('mvp-subtitle').textContent = isCommissioner
+    ? `Search and select the WBC MVP to award the $${state ? state.entryFee * state.drafters.length : 240} pot.`
+    : 'Waiting for the commissioner to enter the MVP...';
+  renderMVPList();
+  document.getElementById('mvp-confirm').style.display = 'none';
+}
+
+function renderMVPList() {
+  const search = document.getElementById('mvp-search')?.value.toLowerCase() || '';
+  const filtered = PLAYERS.filter(p => !search || p.name.toLowerCase().includes(search)).slice(0, 12);
+  document.getElementById('mvp-list').innerHTML = filtered.map(p => `
+    <div class="mvp-item${selectedMvpId===p.id?' sel':''}" onclick="${isCommissioner?`selectMVP(${p.id})`:''}">
+      <div><div class="mvp-name">${p.flag} ${esc(p.name)}</div><div class="mvp-sub">${p.country} · ${p.pos}</div></div>
+      ${selectedMvpId===p.id?'<span class="mvp-check">✓</span>':''}
+    </div>`).join('') || '<p style="text-align:center;color:var(--muted);padding:20px">No players found</p>';
+}
+
+function selectMVP(id) {
+  if (!isCommissioner) return;
+  selectedMvpId = id;
+  const p = PLAYERS.find(x => x.id === id);
+  document.getElementById('confirm-name').textContent = `${p.flag} ${p.name}`;
+  document.getElementById('confirm-sub').textContent = `${p.country} · ${p.pos}`;
+  document.getElementById('mvp-confirm').style.display = 'flex';
+  renderMVPList();
+}
+
+function submitMVP() {
+  if (!selectedMvpId || !isCommissioner) return;
+  socket.emit('set_mvp', { code: roomCode, playerId: selectedMvpId }, (res) => {
+    if (!res.success) showToast(res.error);
+  });
+}
+
+// ============================================================
+// WINNER
+// ============================================================
+function renderWinner() {
+  if (!state) return;
+  const mvp = PLAYERS.find(p => p.id === state.mvpId);
+  const hasWinner = state.winner !== null && state.winner !== -1;
+  const pot = state.entryFee * state.drafters.length;
+  let hero = '';
+  if (hasWinner) {
+    const wname = state.drafters[state.winner]?.name || '?';
+    hero = `<span class="trophy-anim">🏆</span>
+      <div class="winner-headline">WINNER</div>
+      <div class="winner-name-big">${esc(wname)}</div>
+      <div class="winner-pot-amt">$${pot}</div>
+      <div class="winner-note">drafted ${mvp.flag} ${esc(mvp.name)} — WBC MVP</div>`;
+  } else {
+    hero = `<span style="font-size:4rem;display:block;margin-bottom:10px">😬</span>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:3rem;color:var(--red);letter-spacing:0.08em">NO WINNER</div>
+      <div class="no-winner-box"><h3>${mvp.flag} ${esc(mvp.name)} won MVP</h3><p>Nobody drafted ${esc(mvp.name)}. No payout this time!</p></div>`;
+  }
+  document.getElementById('winner-content').innerHTML = hero;
+  const cards = state.drafters.map((d, i) => {
+    const isW = i === state.winner;
+    const dpicks = d.picks.map(id => PLAYERS.find(p => p.id === id)).filter(Boolean);
+    const lis = dpicks.map(p => `<li class="${p.id===state.mvpId?'mvp':''}">${p.flag} ${esc(p.name)}${p.id===state.mvpId?' 🏆':''}</li>`).join('') || '<li style="color:var(--muted)">No picks</li>';
+    return `<div class="result-card${isW?' win':''}"><h4>${isW?'🏆 ':''}${esc(d.name)}</h4><ul>${lis}</ul></div>`;
+  }).join('');
+  document.getElementById('results-grid').innerHTML = cards;
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function posClass(pos) {
+  const p = pos.toLowerCase();
+  if (p.includes('sp')) return 'pos-sp';
+  if (p.includes('rp')) return 'pos-rp';
+  if (p === 'c') return 'pos-c';
+  if (p.includes('of')) return 'pos-of';
+  if (p.includes('dh')) return 'pos-dh';
+  return 'pos-inf';
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function showError(id, msg) { const el = document.getElementById(id); if (el) el.textContent = msg; }
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+initSocket();
+</script>
+</body>
+</html>
